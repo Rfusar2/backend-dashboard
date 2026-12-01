@@ -1,0 +1,4 @@
+config.go
+*.db
+*.sum
+local
