@@ -40,7 +40,6 @@ CREATE TABLE IF NOT EXISTS users (
 );`
 
 //USERS/Session DB
-const NameCookieSession="sessionDashboard"
 const Q_checkSession = `
 	SELECT value FROM session WHERE value = (?)
 `
