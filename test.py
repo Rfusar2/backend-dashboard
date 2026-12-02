@@ -4,10 +4,13 @@ from argparse import ArgumentParser
 from sys import argv
 from datetime import datetime
 
+#URL="http://172.17.0.2:8080"
+URL="http://127.0.0.1:8080"
+
 session = requests.Session()
 if argv[1] == "insert_user":
     res = session.post(
-        url="http://127.0.0.1:8080/register",
+        url=f"{URL}/register",
         headers= {
             "Content-Type": "application/json"
         },
@@ -22,7 +25,7 @@ if argv[1] == "insert_user":
 
 else:
     res = session.post(
-        url="http://127.0.0.1:8080/login",
+        url=f"{URL}/login",
         headers= {
             "Content-Type": "application/json"
         },
@@ -34,7 +37,7 @@ else:
     print(f"{res.headers=}\n{res.text=}")
     if argv[1] == "insert_pw":
         res = session.put(
-            url="http://127.0.0.1:8080/data/pw",
+            url=f"{URL}/data/pw",
             headers= {
                 "Content-Type": "application/json"
             },
@@ -48,7 +51,7 @@ else:
         print(f"{res.headers=}\n{res.text=}")
     elif argv[1] == "get_pw":
         res = session.get(
-            url="http://127.0.0.1:8080/data/pw",
+            url=f"{URL}/data/pw",
             headers= {
                 "Content-Type": "application/json"
             },
@@ -56,7 +59,7 @@ else:
         )
         print(f"{res.headers=}\n{res.text=}")
 
-#print(requests.post("http://127.0.0.1:8080/viewDB").text)
+#print(requests.post("{URL}/viewDB").text)
 
 #cmd = ArgumentParser(
 #    prog="TEST_ENDPOINTS",
@@ -80,7 +83,7 @@ else:
 #if not args.method or not args.endpoint:
 #    cmd.print_help()
 #
-#URL=f"http://127.0.0.1:8080/{args.endpoint}"
+#URL=f"{URL}/{args.endpoint}"
 #
 #print(f"{URL=} {args.method=}")
 #
