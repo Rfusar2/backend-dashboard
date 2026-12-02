@@ -22,7 +22,7 @@ func (d *MyDb) Init(name string) error {
 		db.Close()
 		return err
 	}
-	_, err = db.Exec(CreateDatabase)
+	_, err = db.Exec(Q_createDatabase)
 	if err != nil {
 		return err
 	}

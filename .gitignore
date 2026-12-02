@@ -1,4 +1,3 @@
-config.go
+secret.go
 *.db
-*.sum
 local
