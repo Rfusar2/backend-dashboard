@@ -4,12 +4,39 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
-	"encoding/base64"
 	"crypto/sha256"
+	_ "database/sql"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"io"
 )
+
+type BodyRegisterUser struct {
+	Name     string `json:name`
+	Password string `json:password`
+	Role     string `json:role`
+}
+type BodyLoginUser struct {
+	Name     string `json:name`
+	Password string `json:password`
+}
+type BodyDeleteRecord struct {
+	Id string `json:id`
+}
+
+// PWS
+type BodyViewPasswords struct {
+	IdUser string `json:idUser`
+}
+type BodyRegisterPassword struct {
+	Id         *string `json:idUser,omitempty`
+	IdUser     string `json:idUser`
+	Site       string `json:site`
+	Value      string `json:value`
+	LastUpdate string `json:lastUpdate`
+	Link       *string `json:link,omitempty`
+}
 
 const Q_createDatabase = `
 CREATE TABLE IF NOT EXISTS passwords (
@@ -18,7 +45,7 @@ CREATE TABLE IF NOT EXISTS passwords (
     site TEXT NOT NULL,
     value TEXT NOT NULL,
     lastUpdate TEXT NOT NULL,
-    link TEXT
+    link TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS medicalExamination (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -41,7 +68,7 @@ CREATE TABLE IF NOT EXISTS users (
 	role TEXT NOT NULL
 );`
 
-//USERS/Session DB
+// USERS/Session DB
 const Q_checkSession = `
 	SELECT value FROM session WHERE value = (?)
 `
@@ -62,22 +89,35 @@ const Q_createUser = `
 	)
 `
 
-//Password DB
+// Password DB
 const Q_insertPassword = `
-	INSERT INTO passwords (idUser, site, value, lastUpdate) VALUES (?,?,?,?)
+	INSERT INTO passwords (idUser, site, value, lastUpdate, link) VALUES (?,?,?,?,?)
 `
 const Q_getPasswords = `
 	SELECT * FROM passwords WHERE idUser = ?
 `
-
+const Q_updatePassword = `
+    UPDATE passwords
+    SET site = ?,
+        value = ?,
+        lastUpdate = ?,
+        link = ?
+    WHERE id = ?
+`
 
 func Encrypt(plaintext string) (string, error) {
 	block, err := aes.NewCipher(SecretKey)
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	gcm, err := cipher.NewGCM(block)
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	nonce := make([]byte, gcm.NonceSize())
-	if _, err := io.ReadFull(rand.Reader, nonce); err != nil { return "", err }
+	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
+		return "", err
+	}
 	ciphertext := gcm.Seal(nonce, nonce, []byte(plaintext), nil)
 	return base64.StdEncoding.EncodeToString(ciphertext), nil
 }
@@ -85,24 +125,34 @@ func Encrypt(plaintext string) (string, error) {
 // Decrypt decrypts a ciphertext string.
 func Decrypt(encrypted string) (string, error) {
 	data, err := base64.StdEncoding.DecodeString(encrypted)
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	block, err := aes.NewCipher(SecretKey)
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	gcm, err := cipher.NewGCM(block)
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	nonceSize := gcm.NonceSize()
 	if len(data) < nonceSize {
 		return "", errors.New("invalid ciphertext")
 	}
 	nonce, ciphertext := data[:nonceSize], data[nonceSize:]
 	plaintext, err := gcm.Open(nil, nonce, ciphertext, nil)
-	if err != nil { return "", err }
+	if err != nil {
+		return "", err
+	}
 	return string(plaintext), nil
 }
 
 func GenerateSessionID() (string, error) {
 	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil { return "", err }
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
 	return hex.EncodeToString(b), nil
 }
 

@@ -42,10 +42,25 @@ else:
                 "Content-Type": "application/json"
             },
             json={
-                "id": "1",
+                "idUser": "1",
                 "site": "google.com",
                 "value": "hahaha",
                 "lastUpdate": datetime.now().strftime("%Y-%m-%d")
+            }
+        )
+        print(f"{res.headers=}\n{res.text=}")
+    if argv[1] == "update_pw":
+        res = session.patch(
+            url=f"{URL}/data/pw",
+            headers= {
+                "Content-Type": "application/json"
+            },
+            json={
+                "id": "1",
+                "site": "oogle.com",
+                "value": "password",
+                "lastUpdate": datetime.now().strftime("%Y-%m-%d"),
+                "link": "www.cosdf"
             }
         )
         print(f"{res.headers=}\n{res.text=}")
@@ -60,47 +75,3 @@ else:
         print(f"{res.headers=}\n{res.text=}")
 
 #print(requests.post("{URL}/viewDB").text)
-
-#cmd = ArgumentParser(
-#    prog="TEST_ENDPOINTS",
-#    description="",
-#)
-#
-#cmd.add_argument(
-#        "-e","--endpoint",
-#        #choices=["login", "register", "logout", "viewDB"],
-#        help="Definisci l'endpoint",
-#)
-#
-#cmd.add_argument(
-#        "-m","--method",
-#        help="Definisci il protocollo",
-#)
-#
-#args = cmd.parse_args()
-#
-#
-#if not args.method or not args.endpoint:
-#    cmd.print_help()
-#
-#URL=f"{URL}/{args.endpoint}"
-#
-#print(f"{URL=} {args.method=}")
-#
-#if args.endpoint in ["login", "register", "viewDB"]:
-#    data = {
-#        "name": "Riccardo",
-#        "password": "password",
-#    }
-#    if args.endpoint=="register": data["rule"] = "admin"
-#    else: data={}
-#
-#
-#    res = post(
-#        url=URL,
-#        headers={"Content-Type": "application/json"},
-#        json=data
-#    )
-#
-#    print(res.text)
-

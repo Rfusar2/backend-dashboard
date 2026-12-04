@@ -33,7 +33,7 @@ func (a *API) SESSION(w http.ResponseWriter, r *http.Request) {
 	case "/register":
 		var body BodyRegisterUser
 		if err:= json.NewDecoder(r.Body).Decode(&body); err!=nil{
-			http.Error(w, "JSON isinvalid", 401)
+			http.Error(w, "JSON isinvalid", 401); return
 		}
 		password, err := bcrypt.GenerateFromPassword([]byte(body.Password), 12)
 		_, err = a.DB.Exec(Q_createUser, body.Name, string(password), body.Role, body.Name)
@@ -66,7 +66,14 @@ func (a *API) SESSION(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("User logged"))
 
 	case "/logout" :
-		w.Write([]byte("OK"))
+		var body BodyDeleteRecord
+		if err := json.NewDecoder(r.Body).Decode(&body); err!=nil{
+			http.Error(w, "JSON isinvalid", 401); return
+		}
+		_, err := a.DB.Exec(Q_deleteSession, body.Id)
+		if err!=nil{http.Error(w, "Error to delete session user", 500);return }
+
+		w.Write([]byte("User logged out"))
 
 	default:
 		fmt.Println(r.URL.Path)
@@ -119,18 +126,49 @@ func (a *API) DATA_PW(w http.ResponseWriter, r *http.Request) {
 		if err != nil { http.Error(w, "Error Encrypting site value", 500);return }
 		password, err := Encrypt(body.Value)
 		if err != nil { http.Error(w, "Error Encrypting password value", 500);return }
+
+		var link string
+		if body.Link != nil {
+			link, err = Encrypt(*body.Link)
+			if err != nil { http.Error(w, "Error Encrypting link value", 500);return }
+		} else { link = "" }
+
 		_, err = a.DB.Exec(
 			Q_insertPassword,
-			body.Id, 
+			body.IdUser, 
 			site,
 			password,
 			body.LastUpdate,
+			link,
 		)
-		if err != nil {http.Error(w, "Bad Body Request", 415);return }
+		if err != nil {http.Error(w, err.Error(), 415);return }
 		w.Write([]byte("password Inserted"))
 
 	case http.MethodPatch:
-		// Modifica password
+		var body BodyRegisterPassword 
+		if err:= json.NewDecoder(r.Body).Decode(&body); err!=nil{ http.Error(w, "JSON is invalid", 401);return }
+
+		site, err := Encrypt(body.Site)
+		if err != nil { http.Error(w, "Error Encrypting site value", 500);return }
+		password, err := Encrypt(body.Value)
+		if err != nil { http.Error(w, "Error Encrypting password value", 500);return }
+		
+		var link string
+		if body.Link != nil {
+			link, err = Encrypt(*body.Link)
+			if err != nil { http.Error(w, "Error Encrypting link value", 500);return }
+		} else { link = "" }
+		
+		_, err = a.DB.Exec(
+			Q_updatePassword,
+			site,
+			password,
+			body.LastUpdate,
+			link,
+			*body.Id, 
+		)
+		if err != nil {http.Error(w, "Bad Body Request", 415);return }
+		w.Write([]byte("password Updated"))
 
 	case http.MethodDelete:
 		var body BodyRegisterPassword 
