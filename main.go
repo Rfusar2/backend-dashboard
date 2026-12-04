@@ -8,14 +8,11 @@ import (
 
 
 func main() {
-	db := &MyDb{}
+	api := &API{}
 
-	err := db.Init("DASHBOARD.db")
+	err := api.Init("DASHBOARD.db")
 	if err != nil { log.Fatal(err) }
-	defer db.Close()
-
-	api := &API{DB: db}
-
+	defer api.Close()
 
 	http.HandleFunc("/viewDB", api.TEST)
 

@@ -27,3 +27,7 @@ type BodyRegisterPassword struct {
 	LastUpdate string         `json:lastUpdate`
 	Link       sql.NullString `json:link,omitempty`
 }
+
+type BodyDeleteRecord struct {
+	Id string `json:id`
+}

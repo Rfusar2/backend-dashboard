@@ -10,24 +10,16 @@ import (
 	_ "database/sql"
 )
 
-type API struct {
-	DB *MyDb
-}
-
 
 func (a *API) AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		cookie, err := r.Cookie(NameCookieSession)
-		if err != nil {
-			http.Error(w, "Unauthorized", http.StatusUnauthorized);return
-		}
+		if err != nil { http.Error(w, "Unauthorized", http.StatusUnauthorized);return }
 
 		var value string
-		err = a.DB.db.QueryRow(Q_checkSession, cookie.Value).Scan(&value)
+		err = a.DB.QueryRow(Q_checkSession, cookie.Value).Scan(&value)
 
-		if err != nil {
-		    http.Error(w, "Database error", http.StatusInternalServerError);return
-		}		
+		if err != nil { http.Error(w, "Database error", http.StatusInternalServerError);return }	
 		next.ServeHTTP(w, r)
 	}
 }
@@ -44,7 +36,7 @@ func (a *API) SESSION(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "JSON isinvalid", 401)
 		}
 		password, err := bcrypt.GenerateFromPassword([]byte(body.Password), 12)
-		_, err = a.DB.db.Exec(Q_createUser, body.Name, string(password), body.Role, body.Name)
+		_, err = a.DB.Exec(Q_createUser, body.Name, string(password), body.Role, body.Name)
 		
 		if err!=nil { http.Error(w, err.Error(), 415);return }
 		w.Write([]byte("User registered"))
@@ -57,7 +49,7 @@ func (a *API) SESSION(w http.ResponseWriter, r *http.Request) {
 		var passwordHash string
 		var idUser string
 
-		err := a.DB.db.QueryRow(Q_getPassword, body.Name).Scan(&passwordHash, &idUser)
+		err := a.DB.QueryRow(Q_getPassword, body.Name).Scan(&passwordHash, &idUser)
 
 		if err!=nil{ http.Error(w, "User not found", 404);return }
 
@@ -65,7 +57,7 @@ func (a *API) SESSION(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "Password is not correct", 415);return 
 		}
 
-		_, err = a.DB.db.Exec(Q_deleteSession, idUser)
+		_, err = a.DB.Exec(Q_deleteSession, idUser)
 		if err!=nil{http.Error(w, "Error to delete session user", 500);return }
 
 		if err = a.createSession(w, idUser); err !=nil {
@@ -85,20 +77,18 @@ func (a *API) SESSION(w http.ResponseWriter, r *http.Request) {
 
 func (a *API) DATA_PW(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
-case http.MethodGet:
 
+	case http.MethodGet:
     var body BodyViewPasswords
-
     if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		http.Error(w, "JSON is invalid", 415);return
     }
 
-    rows, err := a.DB.db.Query(Q_getPasswords, body.IdUser)
+    rows, err := a.DB.Query(Q_getPasswords, body.IdUser)
     if err != nil { http.Error(w, err.Error(), 500);return }
     defer rows.Close()
 
     var result []BodyRegisterPassword
-
     for rows.Next() {
         var password BodyRegisterPassword
         err := rows.Scan(
@@ -117,10 +107,7 @@ case http.MethodGet:
         result = append(result, password)
     }
 
-    if err := rows.Err(); err != nil {
-        http.Error(w, err.Error(), 500)
-        return
-    }
+    if err := rows.Err(); err != nil { http.Error(w, err.Error(), 500); return }
 
     w.Header().Set("Content-Type", "application/json")
     json.NewEncoder(w).Encode(result)
@@ -132,7 +119,7 @@ case http.MethodGet:
 		if err != nil { http.Error(w, "Error Encrypting site value", 500);return }
 		password, err := Encrypt(body.Value)
 		if err != nil { http.Error(w, "Error Encrypting password value", 500);return }
-		_, err = a.DB.db.Exec(
+		_, err = a.DB.Exec(
 			Q_insertPassword,
 			body.Id, 
 			site,
@@ -146,7 +133,21 @@ case http.MethodGet:
 		// Modifica password
 
 	case http.MethodDelete:
-		// Elimina password
+		var body BodyRegisterPassword 
+		if err:= json.NewDecoder(r.Body).Decode(&body); err!=nil{ http.Error(w, "JSON is invalid", 401);return }
+		site, err := Encrypt(body.Site)
+		if err != nil { http.Error(w, "Error Encrypting site value", 500);return }
+		password, err := Encrypt(body.Value)
+		if err != nil { http.Error(w, "Error Encrypting password value", 500);return }
+		_, err = a.DB.Exec(
+			Q_insertPassword,
+			body.Id, 
+			site,
+			password,
+			body.LastUpdate,
+		)
+		if err != nil {http.Error(w, "Bad Body Request", 415);return }
+		w.Write([]byte("password Inserted"))
 
 	default:
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -183,13 +184,14 @@ func (a *API) DATA_SESSION(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 	}
 }
+
 func (a *API) createSession(w http.ResponseWriter, idUser string) error {
 	sessionID, err := GenerateSessionID()
 	if err != nil { return err }
 
 	hash := HashSessionID(sessionID)
 
-	_, err = a.DB.db.Exec(Q_createSession, idUser, hash)
+	_, err = a.DB.Exec(Q_createSession, idUser, hash)
 
 	if err != nil { return err }
 
@@ -207,7 +209,6 @@ func (a *API) createSession(w http.ResponseWriter, idUser string) error {
 	return nil
 }
 
-
 func (a *API) TEST(w http.ResponseWriter, r *http.Request) {
 	nameTables := []string{
 		"users",
@@ -219,7 +220,7 @@ func (a *API) TEST(w http.ResponseWriter, r *http.Request) {
 	dbs := make(map[string][][]string)
 
 	for _, table := range nameTables {
-		result, err := QueryTable(a.DB.db, table)
+		result, err := QueryTable(a.DB, table)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
