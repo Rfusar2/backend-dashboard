@@ -15,7 +15,7 @@ func main() {
 	defer api.Close()
 
 	http.HandleFunc("/viewDB", api.TEST)
-
+	http.HandleFunc("/session", api.DATA_SESSION)
 	http.HandleFunc("/login", api.SESSION)
 	http.HandleFunc("/register", api.SESSION)
 	http.HandleFunc("/logout", api.SESSION)

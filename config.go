@@ -12,6 +12,12 @@ import (
 	"io"
 )
 
+type UserSession struct {
+	IdUser   string `json:idUser`
+	Name     string `json:name`
+	Role     string `json:role`
+}
+
 type BodyRegisterUser struct {
 	Name     string `json:name`
 	Password string `json:password`
@@ -21,7 +27,11 @@ type BodyLoginUser struct {
 	Name     string `json:name`
 	Password string `json:password`
 }
-type BodyDeleteRecord struct {
+
+type BodyMiddleware struct {
+	IdUser string `json:idUser`
+}
+type BodyRecord struct {
 	Id string `json:id`
 }
 
@@ -31,10 +41,10 @@ type BodyViewPasswords struct {
 }
 type BodyRegisterPassword struct {
 	Id         *string `json:idUser,omitempty`
-	IdUser     string `json:idUser`
-	Site       string `json:site`
-	Value      string `json:value`
-	LastUpdate string `json:lastUpdate`
+	IdUser     string  `json:idUser`
+	Site       string  `json:site`
+	Value      string  `json:value`
+	LastUpdate string  `json:lastUpdate`
 	Link       *string `json:link,omitempty`
 }
 
@@ -95,6 +105,11 @@ const Q_insertPassword = `
 `
 const Q_getPasswords = `
 	SELECT * FROM passwords WHERE idUser = ?
+`
+const Q_getSession = `
+	SELECT u.id, u.name, u.role
+	FROM users u
+	INNER JOIN session s ON s.idUser = CAST(u.id AS TEXT)
 `
 const Q_updatePassword = `
     UPDATE passwords

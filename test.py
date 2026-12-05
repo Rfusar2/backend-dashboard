@@ -8,6 +8,7 @@ from datetime import datetime
 URL="http://127.0.0.1:8080"
 
 session = requests.Session()
+
 if argv[1] == "insert_user":
     res = session.post(
         url=f"{URL}/register",
@@ -22,6 +23,8 @@ if argv[1] == "insert_user":
     )
     print(f"{res.headers=}\n{res.text=}")
 
+elif argv[1] == "viewDB":
+    print(requests.post(f"{URL}/viewDB").text)
 
 else:
     res = session.post(
@@ -35,6 +38,17 @@ else:
         }
     )
     print(f"{res.headers=}\n{res.text=}")
+    if argv[1] == "get_session":
+        res = session.post(
+            url=f"{URL}/session",
+            headers= {
+                "Content-Type": "application/json"
+            },
+            json={
+                "idUser": "1",
+            }
+        )
+        print(f"{res.headers=}\n{res.text=}")
     if argv[1] == "insert_pw":
         res = session.put(
             url=f"{URL}/data/pw",
@@ -65,7 +79,7 @@ else:
         )
         print(f"{res.headers=}\n{res.text=}")
     elif argv[1] == "get_pw":
-        res = session.get(
+        res = session.post(
             url=f"{URL}/data/pw",
             headers= {
                 "Content-Type": "application/json"
@@ -74,4 +88,4 @@ else:
         )
         print(f"{res.headers=}\n{res.text=}")
 
-#print(requests.post("{URL}/viewDB").text)
+

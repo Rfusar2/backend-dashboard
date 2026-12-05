@@ -2,7 +2,7 @@ package main
 
 import (
     "fmt"
-    _ "log"
+	"log"
     "net/http"
 	_ "time"
 	"encoding/json"
@@ -13,13 +13,14 @@ import (
 
 func (a *API) AuthMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+
 		cookie, err := r.Cookie(NameCookieSession)
-		if err != nil { http.Error(w, "Unauthorized", http.StatusUnauthorized);return }
+		if err != nil { http.Error(w, err.Error(), 415);return }
 
 		var value string
 		err = a.DB.QueryRow(Q_checkSession, cookie.Value).Scan(&value)
 
-		if err != nil { http.Error(w, "Database error", http.StatusInternalServerError);return }	
+		if err != nil { http.Error(w, "Database error", 500);return }	
 		next.ServeHTTP(w, r)
 	}
 }
@@ -28,6 +29,8 @@ func (a *API) SESSION(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed);return
 	}
+	log.Println(r.URL.Path)
+
 	switch r.URL.Path {
 	
 	case "/register":
@@ -63,10 +66,13 @@ func (a *API) SESSION(w http.ResponseWriter, r *http.Request) {
 		if err = a.createSession(w, idUser); err !=nil {
 			http.Error(w, err.Error(), 415);return
 		}
-		w.Write([]byte("User logged"))
+
+		jsonData, err := json.Marshal(map[string]string{"idUser": idUser})
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(jsonData)
 
 	case "/logout" :
-		var body BodyDeleteRecord
+		var body BodyRecord
 		if err := json.NewDecoder(r.Body).Decode(&body); err!=nil{
 			http.Error(w, "JSON isinvalid", 401); return
 		}
@@ -85,39 +91,41 @@ func (a *API) SESSION(w http.ResponseWriter, r *http.Request) {
 func (a *API) DATA_PW(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 
-	case http.MethodGet:
-    var body BodyViewPasswords
-    if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		http.Error(w, "JSON is invalid", 415);return
-    }
+	case http.MethodPost:
+    	var body BodyViewPasswords
+    	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(w, "JSON is invalid", 415);return
+    	}
 
-    rows, err := a.DB.Query(Q_getPasswords, body.IdUser)
-    if err != nil { http.Error(w, err.Error(), 500);return }
-    defer rows.Close()
+		log.Println(body.IdUser)
 
-    var result []BodyRegisterPassword
-    for rows.Next() {
-        var password BodyRegisterPassword
-        err := rows.Scan(
-            &password.Id,
-            &password.IdUser,
-            &password.Site,
-            &password.Value,
-            &password.LastUpdate,
-            &password.Link,
-        )
-        if err != nil { http.Error(w, err.Error(), 500);return }
-		password.Site, err = Decrypt(password.Site)
-        if err != nil { http.Error(w, err.Error(), 500);return }
-		password.Value, err = Decrypt(password.Value)
-        if err != nil { http.Error(w, err.Error(), 500);return }
-        result = append(result, password)
-    }
+    	rows, err := a.DB.Query(Q_getPasswords, body.IdUser)
+    	if err != nil { http.Error(w, err.Error(), 500);return }
+    	defer rows.Close()
 
-    if err := rows.Err(); err != nil { http.Error(w, err.Error(), 500); return }
+    	var result []BodyRegisterPassword
+    	for rows.Next() {
+    	    var password BodyRegisterPassword
+    	    err := rows.Scan(
+    	        &password.Id,
+    	        &password.IdUser,
+    	        &password.Site,
+    	        &password.Value,
+    	        &password.LastUpdate,
+    	        &password.Link,
+    	    )
+    	    if err != nil { http.Error(w, err.Error(), 500);return }
+			password.Site, err = Decrypt(password.Site)
+    	    if err != nil { http.Error(w, err.Error(), 500);return }
+			password.Value, err = Decrypt(password.Value)
+    	    if err != nil { http.Error(w, err.Error(), 500);return }
+    	    result = append(result, password)
+    	}
 
-    w.Header().Set("Content-Type", "application/json")
-    json.NewEncoder(w).Encode(result)
+    	if err := rows.Err(); err != nil { http.Error(w, err.Error(), 500); return }
+
+    	w.Header().Set("Content-Type", "application/json")
+    	json.NewEncoder(w).Encode(result)
 
 	case http.MethodPut:
 		var body BodyRegisterPassword 
@@ -192,6 +200,7 @@ func (a *API) DATA_PW(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+
 func (a *API) DATA_ME(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
@@ -212,11 +221,26 @@ func (a *API) DATA_ME(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *API) DATA_SESSION(w http.ResponseWriter, r *http.Request) {
+
+	log.Println(r.URL.Path)
+
 	switch r.Method {
-	case http.MethodGet:
-		// GET SESSION
-	case http.MethodDelete:
-		// Elimina sessione
+	case http.MethodPost:
+		var body BodyRecord
+		if err:= json.NewDecoder(r.Body).Decode(&body); err!=nil{
+			http.Error(w, "JSON isinvalid", 401)
+		}
+		//log.Println(body)
+		var user UserSession
+		err := a.DB.QueryRow(Q_getSession, body.Id).Scan(
+			&user.IdUser, 
+			&user.Name, 
+			&user.Role,
+		)
+		//log.Println(user)
+    	if err != nil { http.Error(w, err.Error(), 415);return }
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(user)
 
 	default:
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -226,9 +250,7 @@ func (a *API) DATA_SESSION(w http.ResponseWriter, r *http.Request) {
 func (a *API) createSession(w http.ResponseWriter, idUser string) error {
 	sessionID, err := GenerateSessionID()
 	if err != nil { return err }
-
 	hash := HashSessionID(sessionID)
-
 	_, err = a.DB.Exec(Q_createSession, idUser, hash)
 
 	if err != nil { return err }
@@ -238,10 +260,9 @@ func (a *API) createSession(w http.ResponseWriter, idUser string) error {
 		Value:    hash,
 		Path:     "/",
 		HttpOnly: false,
-		//Secure:   true,
+		Secure:   false,
 		SameSite: http.SameSiteLaxMode,
-		//Expires:  expires,
-		//MaxAge:   3600,
+		MaxAge:   3600,
 	})
 
 	return nil
