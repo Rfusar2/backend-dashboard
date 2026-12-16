@@ -4,6 +4,7 @@ import (
     "fmt"
 	"log"
     "net/http"
+	"strings"
 	_ "time"
 	"encoding/json"
 	"golang.org/x/crypto/bcrypt"
@@ -97,27 +98,24 @@ func (a *API) DATA_PW(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "JSON is invalid", 415);return
     	}
 
-		log.Println(body.IdUser)
-
     	rows, err := a.DB.Query(Q_getPasswords, body.IdUser)
     	if err != nil { http.Error(w, err.Error(), 500);return }
     	defer rows.Close()
 
-    	var result []BodyRegisterPassword
+    	var result []BodyGetPassword
     	for rows.Next() {
-    	    var password BodyRegisterPassword
+    	    var password BodyGetPassword
     	    err := rows.Scan(
     	        &password.Id,
     	        &password.IdUser,
-    	        &password.Site,
-    	        &password.Value,
+    	        &password.Name,
+    	        &password.Password,
     	        &password.LastUpdate,
-    	        &password.Link,
     	    )
     	    if err != nil { http.Error(w, err.Error(), 500);return }
-			password.Site, err = Decrypt(password.Site)
+			password.Name, err = Decrypt(password.Name)
     	    if err != nil { http.Error(w, err.Error(), 500);return }
-			password.Value, err = Decrypt(password.Value)
+			password.Password, err = Decrypt(password.Password)
     	    if err != nil { http.Error(w, err.Error(), 500);return }
     	    result = append(result, password)
     	}
@@ -130,70 +128,56 @@ func (a *API) DATA_PW(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPut:
 		var body BodyRegisterPassword 
 		if err:= json.NewDecoder(r.Body).Decode(&body); err!=nil{ http.Error(w, "JSON is invalid", 401);return }
-		site, err := Encrypt(body.Site)
-		if err != nil { http.Error(w, "Error Encrypting site value", 500);return }
-		password, err := Encrypt(body.Value)
+		name, err := Encrypt(body.Name)
+		if err != nil { http.Error(w, "Error Encrypting name value", 500);return }
+		password, err := Encrypt(body.Password)
 		if err != nil { http.Error(w, "Error Encrypting password value", 500);return }
-
-		var link string
-		if body.Link != nil {
-			link, err = Encrypt(*body.Link)
-			if err != nil { http.Error(w, "Error Encrypting link value", 500);return }
-		} else { link = "" }
 
 		_, err = a.DB.Exec(
 			Q_insertPassword,
 			body.IdUser, 
-			site,
+			name,
 			password,
 			body.LastUpdate,
-			link,
 		)
 		if err != nil {http.Error(w, err.Error(), 415);return }
 		w.Write([]byte("password Inserted"))
 
 	case http.MethodPatch:
-		var body BodyRegisterPassword 
+		var body BodyUpdatePassword 
 		if err:= json.NewDecoder(r.Body).Decode(&body); err!=nil{ http.Error(w, "JSON is invalid", 401);return }
 
-		site, err := Encrypt(body.Site)
+		name, err := Encrypt(body.Name)
 		if err != nil { http.Error(w, "Error Encrypting site value", 500);return }
-		password, err := Encrypt(body.Value)
+		password, err := Encrypt(body.Password)
 		if err != nil { http.Error(w, "Error Encrypting password value", 500);return }
-		
-		var link string
-		if body.Link != nil {
-			link, err = Encrypt(*body.Link)
-			if err != nil { http.Error(w, "Error Encrypting link value", 500);return }
-		} else { link = "" }
 		
 		_, err = a.DB.Exec(
 			Q_updatePassword,
-			site,
+			name,
 			password,
 			body.LastUpdate,
-			link,
-			*body.Id, 
+			body.Id, 
 		)
 		if err != nil {http.Error(w, "Bad Body Request", 415);return }
 		w.Write([]byte("password Updated"))
 
 	case http.MethodDelete:
-		var body BodyRegisterPassword 
+		var body BodyDeletePasswords
 		if err:= json.NewDecoder(r.Body).Decode(&body); err!=nil{ http.Error(w, "JSON is invalid", 401);return }
-		site, err := Encrypt(body.Site)
-		if err != nil { http.Error(w, "Error Encrypting site value", 500);return }
-		password, err := Encrypt(body.Value)
-		if err != nil { http.Error(w, "Error Encrypting password value", 500);return }
-		_, err = a.DB.Exec(
-			Q_insertPassword,
-			body.Id, 
-			site,
-			password,
-			body.LastUpdate,
-		)
-		if err != nil {http.Error(w, "Bad Body Request", 415);return }
-		w.Write([]byte("password Inserted"))
+	placeholders := strings.TrimRight(strings.Repeat("?,", len(body.Ids)), ",")
+
+    query := fmt.Sprintf(
+        "DELETE FROM passwords WHERE id IN (%s)",
+        placeholders,
+    )
+
+    args := make([]any, len(body.Ids))
+    for i, id := range body.Ids { args[i] = id }
+    _, err := a.DB.Exec(query, args...)
+
+    if err != nil { http.Error(w, "Database error", 500);return}
+	w.Write([]byte("passwords Deleted"))
 
 	default:
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -260,7 +244,7 @@ func (a *API) createSession(w http.ResponseWriter, idUser string) error {
 		Value:    hash,
 		Path:     "/",
 		HttpOnly: false,
-		Secure:   false,
+		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   3600,
 	})

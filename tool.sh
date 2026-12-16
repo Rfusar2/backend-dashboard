@@ -19,5 +19,5 @@ elif [[ "$1" == "docker" ]]; then
     sudo docker build -t backend-dashboard .
 
 else 
-    echo "command: [update, build, docker]"
+    echo "command: [git, run, docker]"
 fi

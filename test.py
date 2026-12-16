@@ -21,6 +21,17 @@ if argv[1] == "insert_user":
             "role": "admin",
         }
     )
+    res = session.post(
+        url=f"{URL}/register",
+        headers= {
+            "Content-Type": "application/json"
+        },
+        json={
+            "name": "Giorgio",
+            "password": "password",
+            "role": "user",
+        }
+    )
     print(f"{res.headers=}\n{res.text=}")
 
 elif argv[1] == "viewDB":

@@ -13,11 +13,10 @@ import (
 )
 
 type UserSession struct {
-	IdUser   string `json:idUser`
-	Name     string `json:name`
-	Role     string `json:role`
+	IdUser string `json:idUser`
+	Name   string `json:name`
+	Role   string `json:role`
 }
-
 type BodyRegisterUser struct {
 	Name     string `json:name`
 	Password string `json:password`
@@ -27,7 +26,6 @@ type BodyLoginUser struct {
 	Name     string `json:name`
 	Password string `json:password`
 }
-
 type BodyMiddleware struct {
 	IdUser string `json:idUser`
 }
@@ -39,23 +37,32 @@ type BodyRecord struct {
 type BodyViewPasswords struct {
 	IdUser string `json:idUser`
 }
+type BodyDeletePasswords struct {
+	Ids []string `json:ids`
+}
+type BodyGetPassword struct {
+	Id         string `json:id`
+	IdUser     string `json:idUser`
+	Name       string `json:name`
+	Password   string `json:password`
+	LastUpdate string `json:lastUpdate`
+}
+type BodyUpdatePassword BodyGetPassword
+
 type BodyRegisterPassword struct {
-	Id         *string `json:idUser,omitempty`
-	IdUser     string  `json:idUser`
-	Site       string  `json:site`
-	Value      string  `json:value`
-	LastUpdate string  `json:lastUpdate`
-	Link       *string `json:link,omitempty`
+	IdUser     string `json:idUser`
+	Name       string `json:name`
+	Password   string `json:password`
+	LastUpdate string `json:lastUpdate`
 }
 
 const Q_createDatabase = `
 CREATE TABLE IF NOT EXISTS passwords (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
 	idUser TEXT NOT NULL,
-    site TEXT NOT NULL,
-    value TEXT NOT NULL,
-    lastUpdate TEXT NOT NULL,
-    link TEXT NOT NULL
+    name TEXT NOT NULL,
+    password TEXT NOT NULL,
+    lastUpdate TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS medicalExamination (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -85,6 +92,12 @@ const Q_checkSession = `
 const Q_createSession = `
 	INSERT INTO session (idUser, value) VALUES (?,?)
 `
+const Q_getSession = `
+	SELECT u.id, u.name, u.role
+	FROM users u
+	INNER JOIN session s ON s.idUser = CAST(u.id AS TEXT)
+	WHERE u.id = ?
+`
 const Q_deleteSession = `
 	DELETE FROM session WHERE idUser = ?
 `
@@ -101,22 +114,14 @@ const Q_createUser = `
 
 // Password DB
 const Q_insertPassword = `
-	INSERT INTO passwords (idUser, site, value, lastUpdate, link) VALUES (?,?,?,?,?)
+	INSERT INTO passwords (idUser, name, password, lastUpdate) VALUES (?,?,?,?)
 `
 const Q_getPasswords = `
 	SELECT * FROM passwords WHERE idUser = ?
 `
-const Q_getSession = `
-	SELECT u.id, u.name, u.role
-	FROM users u
-	INNER JOIN session s ON s.idUser = CAST(u.id AS TEXT)
-`
 const Q_updatePassword = `
     UPDATE passwords
-    SET site = ?,
-        value = ?,
-        lastUpdate = ?,
-        link = ?
+    SET name = ?, password = ?, lastUpdate = ?,
     WHERE id = ?
 `
 
