@@ -187,17 +187,96 @@ func (a *API) DATA_PW(w http.ResponseWriter, r *http.Request) {
 
 func (a *API) DATA_ME(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
-	case http.MethodGet:
-		// Recupera informazioni utente
+	case http.MethodPost:
+    	rows, err := a.DB.Query(Q_getMedicalExamination)
+    	if err != nil { http.Error(w, err.Error(), 500);return }
+    	defer rows.Close()
+
+    	var result []BodyViewMedicalExamination
+    	for rows.Next() {
+    	    var me BodyViewMedicalExamination
+    	    err := rows.Scan(
+    	        &me.Id,
+				&me.Name,
+    	        &me.Date,
+    	        &me.Hours,
+    	        &me.Location,
+    	        &me.Type,
+    	        &me.Status,
+    	        &me.Amount,
+    	    )
+    	    if err != nil { http.Error(w, err.Error(), 500);return }
+			me.Date, err = Decrypt(me.Date)
+    	    if err != nil { http.Error(w, err.Error(), 500);return }
+			me.Hours, err = Decrypt(me.Hours)
+    	    if err != nil { http.Error(w, err.Error(), 500);return }
+			me.Location, err = Decrypt(me.Location)
+    	    if err != nil { http.Error(w, err.Error(), 500);return }
+			me.Type, err = Decrypt(me.Type)
+    	    if err != nil { http.Error(w, err.Error(), 500);return }
+			me.Status, err = Decrypt(me.Status)
+    	    if err != nil { http.Error(w, err.Error(), 500);return }
+			me.Amount, err = Decrypt(me.Amount+" €")
+    	    if err != nil { http.Error(w, err.Error(), 500);return }
+    	    result = append(result, me)
+    	}
+
+    	if err := rows.Err(); err != nil { http.Error(w, err.Error(), 500); return }
+
+    	w.Header().Set("Content-Type", "application/json")
+    	json.NewEncoder(w).Encode(result)
+
 
 	case http.MethodPut:
-		// Aggiorna informazioni utente
+		var body BodyPutMedicalExamination
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(w, err.Error(), 415);return
+		}
+		date, err := Encrypt(body.Date)
+		if err != nil{http.Error(w, err.Error(), 415);return }
+		hours, err := Encrypt(body.Hours)
+		if err != nil{http.Error(w, err.Error(), 415);return }
+		location, err := Encrypt(body.Location)
+		if err != nil{http.Error(w, err.Error(), 415);return }
+		_type, err := Encrypt(body.Type)
+		if err != nil{http.Error(w, err.Error(), 415);return }
+		status, err := Encrypt(body.Status)
+		if err != nil{http.Error(w, err.Error(), 415);return }
+		amount, err := Encrypt(body.Amount)
+		if err != nil{http.Error(w, err.Error(), 415);return }
+
+		_, err = a.DB.Exec(
+			Q_insertMedicalExamination, 
+			body.Name,
+			date,
+			hours,
+			location,
+			_type,
+			status,
+			amount,
+		)
+		if err != nil {http.Error(w, err.Error(), 415);return}
+		w.Write([]byte("visita aggiunta"))		
 
 	case http.MethodPatch:
 		// Modifica informazioni utente
 
 	case http.MethodDelete:
-		// Elimina utente
+		var body BodyDeleteMedicalExaminations
+		if err:= json.NewDecoder(r.Body).Decode(&body); err!=nil{ http.Error(w, "JSON is invalid", 401);return }
+	placeholders := strings.TrimRight(strings.Repeat("?,", len(body.Ids)), ",")
+
+    query := fmt.Sprintf(
+        "DELETE FROM medicalExamination WHERE id IN (%s)",
+        placeholders,
+    )
+
+    args := make([]any, len(body.Ids))
+    for i, id := range body.Ids { args[i] = id }
+    _, err := a.DB.Exec(query, args...)
+
+    if err != nil { http.Error(w, "Database error", 500);return}
+	w.Write([]byte("medical examinations Deleted"))
 
 	default:
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -244,7 +323,7 @@ func (a *API) createSession(w http.ResponseWriter, idUser string) error {
 		Value:    hash,
 		Path:     "/",
 		HttpOnly: false,
-		Secure:   true,
+		Secure:   false,
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   3600,
 	})

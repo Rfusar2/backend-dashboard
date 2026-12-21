@@ -56,6 +56,31 @@ type BodyRegisterPassword struct {
 	LastUpdate string `json:lastUpdate`
 }
 
+// VM
+type BodyViewMedicalExamination struct {
+	Id       string `json:id`
+	Name     string `json:name`
+	Date     string `json:date`
+	Hours    string `json:hours`
+	Location string `json:location`
+	Type     string `json:type`
+	Status   string `json:status`
+	Amount   string `json:amount`
+}
+type BodyPutMedicalExamination struct {
+	Name     string `json:name`
+	Date     string `json:date`
+	Hours    string `json:hours`
+	Location string `json:location`
+	Type     string `json:type`
+	Status   string `json:status`
+	Amount   string `json:amount`
+}
+
+type BodyDeleteMedicalExaminations struct {
+	Ids []string `json:ids`
+}
+
 const Q_createDatabase = `
 CREATE TABLE IF NOT EXISTS passwords (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -66,6 +91,7 @@ CREATE TABLE IF NOT EXISTS passwords (
 );
 CREATE TABLE IF NOT EXISTS medicalExamination (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+	name TEXT NOT NULL,
     date TEXT NOT NULL,
     hours TEXT NOT NULL,
     location TEXT NOT NULL,
@@ -125,6 +151,15 @@ const Q_updatePassword = `
     WHERE id = ?
 `
 
+// VM DB
+const Q_insertMedicalExamination = `
+	INSERT INTO medicalExamination (name, date, hours, location, type, status, amount)
+	VALUES (?,?,?,?,?,?,?);
+`
+const Q_getMedicalExamination = `
+	SELECT * FROM medicalExamination;
+`
+
 func Encrypt(plaintext string) (string, error) {
 	block, err := aes.NewCipher(SecretKey)
 	if err != nil {
@@ -141,8 +176,6 @@ func Encrypt(plaintext string) (string, error) {
 	ciphertext := gcm.Seal(nonce, nonce, []byte(plaintext), nil)
 	return base64.StdEncoding.EncodeToString(ciphertext), nil
 }
-
-// Decrypt decrypts a ciphertext string.
 func Decrypt(encrypted string) (string, error) {
 	data, err := base64.StdEncoding.DecodeString(encrypted)
 	if err != nil {
@@ -167,7 +200,6 @@ func Decrypt(encrypted string) (string, error) {
 	}
 	return string(plaintext), nil
 }
-
 func GenerateSessionID() (string, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
@@ -175,7 +207,6 @@ func GenerateSessionID() (string, error) {
 	}
 	return hex.EncodeToString(b), nil
 }
-
 func HashSessionID(id string) string {
 	hash := sha256.Sum256([]byte(id))
 	return hex.EncodeToString(hash[:])

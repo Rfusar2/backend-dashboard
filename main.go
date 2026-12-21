@@ -23,6 +23,6 @@ func main() {
 	http.HandleFunc("/data/pw", api.AuthMiddleware(api.DATA_PW))
 	http.HandleFunc("/data/medicalexamination", api.AuthMiddleware(api.DATA_ME))
 
-	log.Println(":8080")
+	log.Println("0.0.0.0:8080")
 	log.Fatal(http.ListenAndServe(":8080", nil))
 }
