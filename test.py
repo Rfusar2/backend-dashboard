@@ -4,8 +4,8 @@ from argparse import ArgumentParser
 from sys import argv
 from datetime import datetime
 
-#URL="http://172.17.0.2:8080"
-URL="http://127.0.0.1:8080"
+URL="http://192.168.1.162:8080"
+#URL="http://127.0.0.1:8080"
 
 session = requests.Session()
 

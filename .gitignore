@@ -1,3 +1,6 @@
 secret.go
 *.db
 local
+insertPw.py
+*.zip
+pws

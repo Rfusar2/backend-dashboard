@@ -2,7 +2,7 @@ package main
 
 import (
     "fmt"
-	"log"
+	_ "log"
     "net/http"
 	"strings"
 	_ "time"
@@ -30,7 +30,7 @@ func (a *API) SESSION(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed);return
 	}
-	log.Println(r.URL.Path)
+	//log.Println(r.URL.Path)
 
 	switch r.URL.Path {
 	
@@ -102,6 +102,8 @@ func (a *API) DATA_PW(w http.ResponseWriter, r *http.Request) {
     	if err != nil { http.Error(w, err.Error(), 500);return }
     	defer rows.Close()
 
+
+		//log.Println(body)
     	var result []BodyGetPassword
     	for rows.Next() {
     	    var password BodyGetPassword
@@ -109,11 +111,17 @@ func (a *API) DATA_PW(w http.ResponseWriter, r *http.Request) {
     	        &password.Id,
     	        &password.IdUser,
     	        &password.Name,
+				&password.Site,
+				&password.User,
     	        &password.Password,
     	        &password.LastUpdate,
     	    )
     	    if err != nil { http.Error(w, err.Error(), 500);return }
 			password.Name, err = Decrypt(password.Name)
+    	    if err != nil { http.Error(w, err.Error(), 500);return }
+			password.User, err = Decrypt(password.User)
+    	    if err != nil { http.Error(w, err.Error(), 500);return }
+			password.Site, err = Decrypt(password.Site)
     	    if err != nil { http.Error(w, err.Error(), 500);return }
 			password.Password, err = Decrypt(password.Password)
     	    if err != nil { http.Error(w, err.Error(), 500);return }
@@ -122,6 +130,7 @@ func (a *API) DATA_PW(w http.ResponseWriter, r *http.Request) {
 
     	if err := rows.Err(); err != nil { http.Error(w, err.Error(), 500); return }
 
+		//log.Println(result)
     	w.Header().Set("Content-Type", "application/json")
     	json.NewEncoder(w).Encode(result)
 
@@ -130,13 +139,20 @@ func (a *API) DATA_PW(w http.ResponseWriter, r *http.Request) {
 		if err:= json.NewDecoder(r.Body).Decode(&body); err!=nil{ http.Error(w, "JSON is invalid", 401);return }
 		name, err := Encrypt(body.Name)
 		if err != nil { http.Error(w, "Error Encrypting name value", 500);return }
+		user, err := Encrypt(body.User)
+		if err != nil { http.Error(w, "Error Encrypting user value", 500);return }
+		site, err := Encrypt(body.Site)
+		if err != nil { http.Error(w, "Error Encrypting site value", 500);return }
 		password, err := Encrypt(body.Password)
 		if err != nil { http.Error(w, "Error Encrypting password value", 500);return }
 
+		//log.Println(body)
 		_, err = a.DB.Exec(
 			Q_insertPassword,
 			body.IdUser, 
 			name,
+			site,
+			user,
 			password,
 			body.LastUpdate,
 		)
@@ -148,16 +164,22 @@ func (a *API) DATA_PW(w http.ResponseWriter, r *http.Request) {
 		if err:= json.NewDecoder(r.Body).Decode(&body); err!=nil{ http.Error(w, "JSON is invalid", 401);return }
 
 		name, err := Encrypt(body.Name)
-		if err != nil { http.Error(w, "Error Encrypting site value", 500);return }
+		if err != nil { http.Error(w, "Error Encrypting name value", 500);return }
+		user, err := Encrypt(body.User)
+		if err != nil { http.Error(w, "Error Encrypting user value", 500);return }
+		site, err := Encrypt(body.Site)
+		if err != nil { http.Error(w, "Error Encrypting user value", 500);return }
 		password, err := Encrypt(body.Password)
 		if err != nil { http.Error(w, "Error Encrypting password value", 500);return }
 		
 		_, err = a.DB.Exec(
 			Q_updatePassword,
 			name,
+			site,
+			user,
 			password,
 			body.LastUpdate,
-			body.Id, 
+			body.Id,
 		)
 		if err != nil {http.Error(w, "Bad Body Request", 415);return }
 		w.Write([]byte("password Updated"))
@@ -216,10 +238,11 @@ func (a *API) DATA_ME(w http.ResponseWriter, r *http.Request) {
     	    if err != nil { http.Error(w, err.Error(), 500);return }
 			me.Status, err = Decrypt(me.Status)
     	    if err != nil { http.Error(w, err.Error(), 500);return }
-			me.Amount, err = Decrypt(me.Amount+" €")
+			me.Amount, err = Decrypt(me.Amount)
     	    if err != nil { http.Error(w, err.Error(), 500);return }
     	    result = append(result, me)
     	}
+		//log.Println(result)
 
     	if err := rows.Err(); err != nil { http.Error(w, err.Error(), 500); return }
 
@@ -232,6 +255,8 @@ func (a *API) DATA_ME(w http.ResponseWriter, r *http.Request) {
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			http.Error(w, err.Error(), 415);return
 		}
+		
+		//log.Println(body)
 		date, err := Encrypt(body.Date)
 		if err != nil{http.Error(w, err.Error(), 415);return }
 		hours, err := Encrypt(body.Hours)
@@ -242,7 +267,7 @@ func (a *API) DATA_ME(w http.ResponseWriter, r *http.Request) {
 		if err != nil{http.Error(w, err.Error(), 415);return }
 		status, err := Encrypt(body.Status)
 		if err != nil{http.Error(w, err.Error(), 415);return }
-		amount, err := Encrypt(body.Amount)
+		amount, err := Encrypt(body.Amount+" €")
 		if err != nil{http.Error(w, err.Error(), 415);return }
 
 		_, err = a.DB.Exec(
@@ -285,7 +310,7 @@ func (a *API) DATA_ME(w http.ResponseWriter, r *http.Request) {
 
 func (a *API) DATA_SESSION(w http.ResponseWriter, r *http.Request) {
 
-	log.Println(r.URL.Path)
+	//log.Println(r.URL.Path)
 
 	switch r.Method {
 	case http.MethodPost:

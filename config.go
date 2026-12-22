@@ -44,6 +44,8 @@ type BodyGetPassword struct {
 	Id         string `json:id`
 	IdUser     string `json:idUser`
 	Name       string `json:name`
+	Site       string `json:site`
+	User       string `json:user`
 	Password   string `json:password`
 	LastUpdate string `json:lastUpdate`
 }
@@ -52,6 +54,8 @@ type BodyUpdatePassword BodyGetPassword
 type BodyRegisterPassword struct {
 	IdUser     string `json:idUser`
 	Name       string `json:name`
+	Site       string `json:site`
+	User       string `json:user`
 	Password   string `json:password`
 	LastUpdate string `json:lastUpdate`
 }
@@ -86,6 +90,8 @@ CREATE TABLE IF NOT EXISTS passwords (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
 	idUser TEXT NOT NULL,
     name TEXT NOT NULL,
+	site TEXT NOT NULL,
+	user TEXT NOT NULL,
     password TEXT NOT NULL,
     lastUpdate TEXT NOT NULL
 );
@@ -113,7 +119,7 @@ CREATE TABLE IF NOT EXISTS users (
 
 // USERS/Session DB
 const Q_checkSession = `
-	SELECT value FROM session WHERE value = (?)
+	SELECT value FROM session WHERE value = ?
 `
 const Q_createSession = `
 	INSERT INTO session (idUser, value) VALUES (?,?)
@@ -140,14 +146,14 @@ const Q_createUser = `
 
 // Password DB
 const Q_insertPassword = `
-	INSERT INTO passwords (idUser, name, password, lastUpdate) VALUES (?,?,?,?)
+	INSERT INTO passwords (idUser, name, site, user, password, lastUpdate) VALUES (?,?,?,?,?,?)
 `
 const Q_getPasswords = `
 	SELECT * FROM passwords WHERE idUser = ?
 `
 const Q_updatePassword = `
     UPDATE passwords
-    SET name = ?, password = ?, lastUpdate = ?,
+    SET name = ?, site = ?, user = ?, password = ?, lastUpdate = ?,
     WHERE id = ?
 `
 
